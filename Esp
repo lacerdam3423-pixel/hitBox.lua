@@ -1,0 +1,328 @@
+wait("0.1") 
+local Players=game:GetService("Players")
+local LocalPlayer=Players.LocalPlayer
+local Camera=workspace.CurrentCamera
+local RunService=game:GetService("RunService")
+
+local ESP_MASTER=true
+local TEAM_CHECK=false
+local SHOW_NAME=true
+local SHOW_HP=true
+local SHOW_DIST=true
+
+local COLOR_MODE=Color3.fromRGB(255,0,0)
+local RAINBOW=false
+local hue=0
+
+local gui=Instance.new("ScreenGui",game.CoreGui)
+gui.Name="GodRGBRadarESP"
+gui.ResetOnSpawn=false
+
+-- GUI
+local main=Instance.new("Frame",gui)
+main.Size=UDim2.new(0,330,0,300)
+main.Position=UDim2.new(0.34,0,0.18,0)
+main.BackgroundColor3=Color3.fromRGB(15,15,15)
+main.Active=true
+main.Draggable=true
+main.BorderSizePixel=0
+Instance.new("UICorner",main).CornerRadius=UDim.new(0,14)
+
+local rgbStroke=Instance.new("UIStroke",main)
+rgbStroke.Thickness=2
+
+local title=Instance.new("TextLabel",main)
+title.Size=UDim2.new(1,0,0,32)
+title.BackgroundTransparency=1
+title.Text="GOD RGB RADAR ESP"
+title.Font=Enum.Font.GothamBold
+title.TextSize=14
+title.TextColor3=Color3.new(1,1,1)
+
+-- Botão minimizar em cima
+local minBtn=Instance.new("TextButton",main)
+minBtn.Size=UDim2.new(0,60,0,22)
+minBtn.Position=UDim2.new(1,-70,0,5)
+minBtn.Text="MIN"
+minBtn.Font=Enum.Font.GothamBold
+minBtn.TextSize=11
+minBtn.BackgroundColor3=Color3.fromRGB(30,30,30)
+minBtn.TextColor3=Color3.new(1,1,1)
+minBtn.BorderSizePixel=0
+Instance.new("UICorner",minBtn).CornerRadius=UDim.new(0,6)
+
+local function btn(txt,y)
+	local b=Instance.new("TextButton",main)
+	b.Size=UDim2.new(0.92,0,0,26)
+	b.Position=UDim2.new(0.04,0,0,y)
+	b.Text=txt
+	b.Font=Enum.Font.GothamBold
+	b.TextSize=11
+	b.BackgroundColor3=Color3.fromRGB(32,32,32)
+	b.TextColor3=Color3.new(1,1,1)
+	b.BorderSizePixel=0
+	Instance.new("UICorner",b).CornerRadius=UDim.new(0,7)
+	return b
+end
+
+local y=38
+local espBtn=btn("ESP: ON",y) y+=30
+local teamBtn=btn("TEAM: OFF",y) y+=30
+local nameBtn=btn("NOME: ON",y) y+=30
+local hpBtn=btn("VIDA: ON",y) y+=30
+local distBtn=btn("DIST: ON",y) y+=30
+local colorTab=btn("CORES ▸",y) y+=30
+
+-- Aba cores
+local colorsFrame=Instance.new("Frame",main)
+colorsFrame.Size=UDim2.new(0.92,0,0,100)
+colorsFrame.Position=UDim2.new(0.04,0,0,y)
+colorsFrame.BackgroundTransparency=1
+colorsFrame.Visible=false
+
+local colorButtons={}
+
+local function cbtn(t,x,y,c)
+	local b=Instance.new("TextButton",colorsFrame)
+	b.Size=UDim2.new(0,90,0,22)
+	b.Position=UDim2.new(0,x,0,y)
+	b.Text=t
+	b.Font=Enum.Font.GothamBold
+	b.TextSize=10
+	b.BackgroundColor3=c
+	b.TextColor3=Color3.new(0,0,0)
+	b.BorderSizePixel=0
+	Instance.new("UICorner",b).CornerRadius=UDim.new(0,6)
+	table.insert(colorButtons,b)
+	return b
+end
+
+local red=cbtn("VERM",0,0,Color3.fromRGB(255,0,0))
+local yellow=cbtn("AMAR",100,0,Color3.fromRGB(255,255,0))
+local green=cbtn("VERD",200,0,Color3.fromRGB(0,255,0))
+local blue=cbtn("AZUL",0,30,Color3.fromRGB(0,120,255))
+local dark=cbtn("AZ ESC",100,30,Color3.fromRGB(0,0,120))
+local black=cbtn("PRETO",200,30,Color3.fromRGB(0,0,0))
+local white=cbtn("BRANCO",0,60,Color3.fromRGB(255,255,255))
+local rain=cbtn("RAINBOW",100,60,Color3.fromRGB(255,0,255))
+
+-- Botão flutuante
+local reopen=Instance.new("TextButton",gui)
+reopen.Size=UDim2.new(0,50,0,50)
+reopen.Position=UDim2.new(0,10,0.5,0)
+reopen.Text="ESP"
+reopen.Visible=false
+reopen.Font=Enum.Font.GothamBold
+reopen.TextSize=11
+reopen.BackgroundColor3=Color3.fromRGB(18,18,18)
+reopen.TextColor3=Color3.new(1,1,1)
+reopen.BorderSizePixel=0
+reopen.Active=true
+reopen.Draggable=true
+Instance.new("UICorner",reopen).CornerRadius=UDim.new(1,0)
+
+-- Cache
+local ESP_CACHE={}
+
+local function createESP(plr)
+	if ESP_CACHE[plr] then return end
+
+	local outline=Instance.new("Highlight",gui)
+	outline.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop
+	outline.FillTransparency=1
+	outline.OutlineTransparency=0
+
+	local bb=Instance.new("BillboardGui",gui)
+	bb.Size=UDim2.new(0,220,0,45)
+	bb.AlwaysOnTop=true
+
+	local txt=Instance.new("TextLabel",bb)
+	txt.Size=UDim2.new(1,0,1,0)
+	txt.BackgroundTransparency=1
+	txt.Font=Enum.Font.SourceSansBold
+	txt.TextSize=18
+	txt.TextStrokeTransparency=0.3
+
+	ESP_CACHE[plr]={outline,bb,txt}
+end
+
+-- Aviso
+local function notify(t)
+	local n=Instance.new("TextLabel",gui)
+	n.Size=UDim2.new(0,230,0,26)
+	n.Position=UDim2.new(0.5,-115,0.08,0)
+	n.BackgroundColor3=Color3.fromRGB(20,20,20)
+	n.TextColor3=Color3.new(1,1,1)
+	n.Text=t
+	n.Font=Enum.Font.GothamBold
+	n.TextSize=12
+	n.BorderSizePixel=0
+	Instance.new("UICorner",n).CornerRadius=UDim.new(0,7)
+	task.delay(2,function() if n then n:Destroy() end end)
+end
+
+Players.PlayerAdded:Connect(function(p)
+	notify("Jogador entrou: "..p.Name)
+end)
+
+-- Destaque cor selecionada
+local function highlightSelected(btn)
+	for _,b in pairs(colorButtons) do
+		b.UIStroke=nil
+	end
+	local s=Instance.new("UIStroke",btn)
+	s.Thickness=2
+	s.Color=Color3.new(1,1,1)
+end
+
+-- LOOP principal 0.01
+task.spawn(function()
+	while true do
+		task.wait(0.01)
+
+		hue=(hue+0.002)%1
+
+		-- RGB GUI
+		local rgb=Color3.fromHSV(hue,1,1)
+		rgbStroke.Color=rgb
+
+		if not ESP_MASTER then continue end
+
+		for _,plr in pairs(Players:GetPlayers()) do
+			if plr~=LocalPlayer and plr.Character 
+			and plr.Character:FindFirstChild("HumanoidRootPart") 
+			and plr.Character:FindFirstChild("Humanoid") then
+
+				createESP(plr)
+
+				local root=plr.Character.HumanoidRootPart
+				local hum=plr.Character.Humanoid
+				local dist=math.floor((Camera.CFrame.Position-root.Position).Magnitude)
+				local hp=math.floor(hum.Health)
+
+				local color
+				if TEAM_CHECK and plr.Team then
+					color=plr.TeamColor.Color
+				elseif RAINBOW then
+					color=Color3.fromHSV(hue,1,1)
+				else
+					color=COLOR_MODE
+				end
+
+				local d=ESP_CACHE[plr]
+				if d then
+					-- Highlight radar
+					d[1].Adornee=plr.Character
+					d[1].OutlineColor=color
+
+					-- Texto
+					d[2].Adornee=plr.Character:FindFirstChild("Head")
+					d[2].StudsOffset=Vector3.new(0,2.6,0)
+
+					local t={}
+					if SHOW_NAME then table.insert(t,plr.Name) end
+					if SHOW_HP then table.insert(t,"HP:"..hp) end
+					if SHOW_DIST then table.insert(t,dist.."m") end
+
+					d[3].Text=table.concat(t," | ")
+					d[3].TextColor3=color
+				end
+			end
+		end
+	end
+end)
+
+-- Toggles
+espBtn.MouseButton1Click:Connect(function()
+	ESP_MASTER=not ESP_MASTER 
+	espBtn.Text=ESP_MASTER and "ESP: ON" or "ESP: OFF" 
+end)
+
+teamBtn.MouseButton1Click:Connect(function()
+	TEAM_CHECK=not TEAM_CHECK 
+	teamBtn.Text=TEAM_CHECK and "TEAM: ON" or "TEAM: OFF" 
+end)
+
+nameBtn.MouseButton1Click:Connect(function()
+	SHOW_NAME=not SHOW_NAME 
+	nameBtn.Text=SHOW_NAME and "NOME: ON" or "NOME: OFF" 
+end)
+
+hpBtn.MouseButton1Click:Connect(function()
+	SHOW_HP=not SHOW_HP 
+	hpBtn.Text=SHOW_HP and "VIDA: ON" or "VIDA: OFF" 
+end)
+
+distBtn.MouseButton1Click:Connect(function()
+	SHOW_DIST=not SHOW_DIST 
+	distBtn.Text=SHOW_DIST and "DIST: ON" or "DIST: OFF" 
+end)
+
+colorTab.MouseButton1Click:Connect(function()
+	colorsFrame.Visible=not colorsFrame.Visible
+	colorTab.Text=colorsFrame.Visible and "CORES ▾" or "CORES ▸"
+end)
+
+minBtn.MouseButton1Click:Connect(function()
+	main.Visible=false
+	reopen.Visible=true
+end)
+
+reopen.MouseButton1Click:Connect(function()
+	main.Visible=true
+	reopen.Visible=false
+end)
+
+-- cores
+red.MouseButton1Click:Connect(function()
+	COLOR_MODE=Color3.fromRGB(255,0,0) 
+	RAINBOW=false 
+	highlightSelected(red)
+end)
+
+yellow.MouseButton1Click:Connect(function()
+	COLOR_MODE=Color3.fromRGB(255,255,0) 
+	RAINBOW=false 
+	highlightSelected(yellow)
+end)
+
+green.MouseButton1Click:Connect(function()
+	COLOR_MODE=Color3.fromRGB(0,255,0) 
+	RAINBOW=false 
+	highlightSelected(green)
+end)
+
+blue.MouseButton1Click:Connect(function()
+	COLOR_MODE=Color3.fromRGB(0,120,255) 
+	RAINBOW=false 
+	highlightSelected(blue)
+end)
+
+dark.MouseButton1Click:Connect(function()
+	COLOR_MODE=Color3.fromRGB(0,0,120) 
+	RAINBOW=false 
+	highlightSelected(dark)
+end)
+
+black.MouseButton1Click:Connect(function()
+	COLOR_MODE=Color3.fromRGB(0,0,0) 
+	RAINBOW=false 
+	highlightSelected(black)
+end)
+
+white.MouseButton1Click:Connect(function()
+	COLOR_MODE=Color3.fromRGB(255,255,255) 
+	RAINBOW=false 
+	highlightSelected(white)
+end)
+
+rain.MouseButton1Click:Connect(function()
+	RAINBOW=true 
+	highlightSelected(rain)
+end)
+
+-- Persistência
+LocalPlayer.CharacterAdded:Connect(function()
+	task.wait(1)
+	gui.Parent=game.CoreGui
+end)
